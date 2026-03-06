@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oh Hell!</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --card-bg: #fff;
+    --accent: #e94560;
+    --accent2: #0f3460;
+    --text: #eee;
+    --text-muted: #aaa;
+    --green: #4caf50;
+    --gold: #ffd700;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  h1 { font-size: 1.8rem; margin: 0.5rem 0; }
+  h2 { font-size: 1.2rem; margin: 0.3rem 0; color: var(--text-muted); }
+
+  button {
+    padding: 0.6rem 1.4rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    transition: opacity 0.2s;
+  }
+  button:hover { opacity: 0.85; }
+  button:disabled { opacity: 0.4; cursor: default; }
+
+  input {
+    padding: 0.6rem 1rem;
+    border: 2px solid var(--accent2);
+    border-radius: 8px;
+    font-size: 1rem;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    width: 100%;
+    max-width: 260px;
+  }
+  input:focus { border-color: var(--accent); }
+
+  /* ---------- Screens ---------- */
+  .screen { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 900px; padding: 1rem; }
+  .screen.active { display: flex; }
+
+  /* ---------- Menu ---------- */
+  #menuScreen { justify-content: center; min-height: 80vh; gap: 1.5rem; }
+  #menuScreen h1 { font-size: 2.5rem; }
+  .menu-group { display: flex; flex-direction: column; gap: 0.8rem; align-items: center; }
+  .menu-group label { font-size: 0.9rem; color: var(--text-muted); }
+
+  /* ---------- Lobby ---------- */
+  #lobbyScreen { gap: 1rem; padding-top: 2rem; }
+  .room-code { font-size: 2.5rem; letter-spacing: 0.3em; font-weight: 800; color: var(--gold); }
+  .player-list { list-style: none; width: 100%; max-width: 350px; }
+  .player-list li {
+    padding: 0.6rem 1rem;
+    background: var(--surface);
+    margin: 0.3rem 0;
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .player-list li .host-badge {
+    background: var(--accent);
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+  }
+
+  /* ---------- Game ---------- */
+  #gameScreen { gap: 0.5rem; padding-top: 0.5rem; }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    background: var(--surface);
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  .top-bar .trump-display {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .info-bar {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .player-status {
+    background: var(--surface);
+    padding: 0.4rem 0.7rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    text-align: center;
+    min-width: 90px;
+    border: 2px solid transparent;
+    transition: border-color 0.3s;
+  }
+  .player-status.active-turn { border-color: var(--gold); }
+  .player-status.is-me { border-color: var(--accent); }
+  .player-status .name { font-weight: 700; margin-bottom: 0.15rem; }
+  .player-status .details { color: var(--text-muted); font-size: 0.75rem; }
+
+  /* Trick area */
+  .trick-area {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    min-height: 120px;
+    align-items: center;
+    padding: 0.5rem;
+  }
+
+  .trick-card-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+  }
+  .trick-card-wrapper .trick-player-name {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+  }
+
+  /* Cards */
+  .card {
+    width: 65px;
+    height: 95px;
+    background: var(--card-bg);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: default;
+    user-select: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+    color: #000;
+  }
+  .card .card-rank { font-size: 1.1rem; }
+  .card .card-suit { font-size: 1.4rem; }
+  .card.red { color: #d32f2f; }
+  .card.playable { cursor: pointer; border: 2px solid var(--green); }
+  .card.playable:hover { transform: translateY(-8px); box-shadow: 0 6px 16px rgba(0,0,0,0.4); }
+  .card.trump-card {
+    width: 55px;
+    height: 80px;
+    font-size: 0.9rem;
+    box-shadow: 0 0 12px var(--gold);
+  }
+  .card.trump-card .card-suit { font-size: 1.2rem; }
+
+  /* Hand */
+  .hand-area {
+    display: flex;
+    gap: 0.3rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 0.5rem 0;
+    min-height: 110px;
+  }
+
+  /* Bidding */
+  .bid-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.8rem;
+  }
+  .bid-buttons {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .bid-buttons button {
+    min-width: 44px;
+    padding: 0.5rem 0.8rem;
+    background: var(--accent2);
+  }
+  .bid-buttons button:hover { background: var(--accent); }
+
+  /* Scoreboard */
+  .scoreboard-toggle {
+    background: var(--accent2);
+    font-size: 0.85rem;
+    padding: 0.4rem 1rem;
+  }
+
+  .scoreboard-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 2rem 1rem;
+    overflow-y: auto;
+  }
+  .scoreboard-overlay.open { display: flex; }
+
+  .scoreboard {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 1.2rem;
+    width: 100%;
+    max-width: 700px;
+    overflow-x: auto;
+  }
+  .scoreboard h2 { text-align: center; margin-bottom: 0.8rem; color: var(--gold); }
+  .scoreboard table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .scoreboard th, .scoreboard td {
+    padding: 0.4rem 0.6rem;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .scoreboard th { color: var(--gold); font-size: 0.75rem; }
+  .scoreboard .total { font-weight: 700; color: var(--gold); }
+
+  /* Round end / Game over overlay */
+  .overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 90;
+    justify-content: center;
+    align-items: center;
+    padding: 1rem;
+  }
+  .overlay.open { display: flex; }
+  .overlay-content {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 1.5rem;
+    max-width: 500px;
+    width: 100%;
+    text-align: center;
+  }
+  .overlay-content h2 { margin-bottom: 0.8rem; }
+  .overlay-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.8rem 0;
+    font-size: 0.9rem;
+  }
+  .overlay-content th, .overlay-content td {
+    padding: 0.4rem;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .overlay-content .hit { color: var(--green); font-weight: 700; }
+  .overlay-content .miss { color: var(--accent); }
+  .leaderboard-entry { display: flex; justify-content: space-between; padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .leaderboard-entry .rank { color: var(--gold); font-weight: 700; margin-right: 0.5rem; }
+
+  .error-msg {
+    color: var(--accent);
+    font-size: 0.9rem;
+    min-height: 1.2rem;
+    text-align: center;
+  }
+
+  .turn-indicator {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--gold);
+    text-align: center;
+    min-height: 1.5rem;
+  }
+
+  /* Disconnected */
+  .disconnected-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.9);
+    z-index: 200;
+    justify-content: center;
+    align-items: center;
+  }
+  .disconnected-overlay.open { display: flex; }
+  .disconnected-overlay .overlay-content { color: var(--accent); }
+
+  @media (max-width: 480px) {
+    .card { width: 52px; height: 78px; font-size: 0.85rem; }
+    .card .card-suit { font-size: 1.1rem; }
+    .card.trump-card { width: 46px; height: 68px; }
+    .player-status { min-width: 70px; font-size: 0.72rem; padding: 0.3rem 0.5rem; }
+    .top-bar { font-size: 0.78rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== MENU ==================== -->
+<div id="menuScreen" class="screen active">
+  <h1>Oh Hell!</h1>
+  <h2>Trick-Taking Card Game</h2>
+  <div class="menu-group">
+    <label>Your Name</label>
+    <input id="nameInput" type="text" maxlength="20" placeholder="Enter your name" autocomplete="off">
+  </div>
+  <div class="menu-group">
+    <button id="createBtn">Create Game</button>
+  </div>
+  <div class="menu-group" style="margin-top:-0.5rem;">
+    <label>— or join —</label>
+    <input id="codeInput" type="text" maxlength="4" placeholder="Room code" style="text-transform:uppercase;text-align:center;max-width:160px;" autocomplete="off">
+    <button id="joinBtn">Join Game</button>
+  </div>
+  <div id="menuError" class="error-msg"></div>
+</div>
+
+<!-- ==================== LOBBY ==================== -->
+<div id="lobbyScreen" class="screen">
+  <h1>Oh Hell!</h1>
+  <h2>Room Code</h2>
+  <div class="room-code" id="lobbyCode"></div>
+  <h2>Players</h2>
+  <ul class="player-list" id="lobbyPlayers"></ul>
+  <div id="lobbyInfo" style="color:var(--text-muted);font-size:0.85rem;"></div>
+  <button id="startBtn" style="display:none;margin-top:1rem;">Start Game</button>
+  <div id="lobbyError" class="error-msg"></div>
+</div>
+
+<!-- ==================== GAME ==================== -->
+<div id="gameScreen" class="screen">
+  <!-- Top bar -->
+  <div class="top-bar">
+    <span id="roundInfo"></span>
+    <span class="trump-display" id="trumpDisplay"></span>
+    <span id="dealerInfo"></span>
+    <button class="scoreboard-toggle" id="scoreboardBtn">Scores</button>
+  </div>
+
+  <!-- Player status row -->
+  <div class="info-bar" id="playerStatusBar"></div>
+
+  <!-- Turn indicator -->
+  <div class="turn-indicator" id="turnIndicator"></div>
+
+  <!-- Bidding area -->
+  <div class="bid-area" id="bidArea" style="display:none;">
+    <h2>Place Your Bid</h2>
+    <div class="bid-buttons" id="bidButtons"></div>
+  </div>
+
+  <!-- Trick area -->
+  <div class="trick-area" id="trickArea"></div>
+
+  <!-- Hand -->
+  <div class="hand-area" id="handArea"></div>
+
+  <div id="gameError" class="error-msg"></div>
+</div>
+
+<!-- ==================== Scoreboard Overlay ==================== -->
+<div class="scoreboard-overlay" id="scoreboardOverlay">
+  <div class="scoreboard" id="scoreboardContent">
+    <h2>Scoreboard</h2>
+    <div id="scoreboardTable"></div>
+    <div style="text-align:center;margin-top:1rem;">
+      <button onclick="document.getElementById('scoreboardOverlay').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Round End Overlay ==================== -->
+<div class="overlay" id="roundEndOverlay">
+  <div class="overlay-content" id="roundEndContent"></div>
+</div>
+
+<!-- ==================== Game Over Overlay ==================== -->
+<div class="overlay" id="gameOverOverlay">
+  <div class="overlay-content" id="gameOverContent"></div>
+</div>
+
+<!-- ==================== Disconnected Overlay ==================== -->
+<div class="disconnected-overlay" id="disconnectedOverlay">
+  <div class="overlay-content">
+    <h2>Player Disconnected</h2>
+    <p id="disconnectedMsg"></p>
+    <button onclick="location.reload()" style="margin-top:1rem;">Back to Menu</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+
+// Elements
+const menuScreen = document.getElementById('menuScreen');
+const lobbyScreen = document.getElementById('lobbyScreen');
+const gameScreen = document.getElementById('gameScreen');
+const nameInput = document.getElementById('nameInput');
+const codeInput = document.getElementById('codeInput');
+const menuError = document.getElementById('menuError');
+const lobbyError = document.getElementById('lobbyError');
+const gameError = document.getElementById('gameError');
+
+let myId = null;
+let gameState = null;
+
+function showScreen(screen) {
+  [menuScreen, lobbyScreen, gameScreen].forEach(s => s.classList.remove('active'));
+  screen.classList.add('active');
+}
+
+function suitColor(suit) {
+  return (suit === '♥' || suit === '♦') ? 'red' : '';
+}
+
+function renderCard(card, extra = '') {
+  const color = suitColor(card.suit);
+  return `<div class="card ${color} ${extra}">
+    <span class="card-rank">${card.rank}</span>
+    <span class="card-suit">${card.suit}</span>
+  </div>`;
+}
+
+function playerName(id) {
+  if (!gameState) return '';
+  const p = gameState.players.find(p => p.id === id);
+  return p ? p.name : '';
+}
+
+// ===== Menu =====
+document.getElementById('createBtn').addEventListener('click', () => {
+  const name = nameInput.value.trim();
+  if (!name) { menuError.textContent = 'Enter your name.'; return; }
+  menuError.textContent = '';
+  socket.emit('createRoom', name);
+});
+
+document.getElementById('joinBtn').addEventListener('click', () => {
+  const name = nameInput.value.trim();
+  const code = codeInput.value.trim().toUpperCase();
+  if (!name) { menuError.textContent = 'Enter your name.'; return; }
+  if (!code) { menuError.textContent = 'Enter a room code.'; return; }
+  menuError.textContent = '';
+  socket.emit('joinRoom', { code, name });
+});
+
+nameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('createBtn').click();
+});
+codeInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('joinBtn').click();
+});
+
+// ===== Lobby =====
+socket.on('lobby', (data) => {
+  myId = data.myId;
+  showScreen(lobbyScreen);
+  document.getElementById('lobbyCode').textContent = data.code;
+
+  const list = document.getElementById('lobbyPlayers');
+  list.innerHTML = data.players.map(p => `<li>
+    <span>${p.name}${p.id === data.myId ? ' (you)' : ''}</span>
+    ${p.id === data.hostId ? '<span class="host-badge">HOST</span>' : ''}
+  </li>`).join('');
+
+  const startBtn = document.getElementById('startBtn');
+  const info = document.getElementById('lobbyInfo');
+  if (data.myId === data.hostId) {
+    startBtn.style.display = 'block';
+    startBtn.disabled = data.players.length < 3;
+    info.textContent = data.players.length < 3
+      ? `Need ${3 - data.players.length} more player(s) to start.`
+      : 'Ready to start!';
+  } else {
+    startBtn.style.display = 'none';
+    info.textContent = 'Waiting for host to start the game...';
+  }
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  socket.emit('startGame');
+});
+
+// ===== Game =====
+socket.on('gameState', (state) => {
+  gameState = state;
+  myId = state.myId;
+  showScreen(gameScreen);
+  renderGame();
+});
+
+function renderGame() {
+  const s = gameState;
+
+  // Top bar
+  document.getElementById('roundInfo').textContent = `Round ${s.roundNumber}/${s.totalRounds} · ${s.cardCount} card${s.cardCount > 1 ? 's' : ''}`;
+  document.getElementById('dealerInfo').textContent = `Dealer: ${s.dealerName}`;
+
+  // Trump
+  const trumpEl = document.getElementById('trumpDisplay');
+  if (s.trumpCard) {
+    trumpEl.innerHTML = `Trump: <span style="color:${s.trumpSuit === '♥' || s.trumpSuit === '♦' ? '#d32f2f' : '#fff'}">${s.trumpCard.rank}${s.trumpSuit}</span>`;
+  } else {
+    trumpEl.textContent = 'No trump';
+  }
+
+  // Player statuses
+  const bar = document.getElementById('playerStatusBar');
+  bar.innerHTML = s.players.map(p => {
+    const isMe = p.id === myId;
+    const isTurn = p.id === s.currentTurn;
+    const cls = [
+      'player-status',
+      isTurn ? 'active-turn' : '',
+      isMe ? 'is-me' : '',
+    ].filter(Boolean).join(' ');
+
+    const bidText = p.bid !== null ? `Bid: ${p.bid}` : 'Bid: —';
+    const tricksText = s.phase === 'playing' || s.phase === 'roundEnd' ? ` · Won: ${p.tricksTaken}` : '';
+    const scoreText = `Score: ${s.scores[p.id] || 0}`;
+    return `<div class="${cls}">
+      <div class="name">${p.name}${isMe ? ' (you)' : ''}</div>
+      <div class="details">${bidText}${tricksText}</div>
+      <div class="details">${scoreText}</div>
+    </div>`;
+  }).join('');
+
+  // Turn indicator
+  const turnEl = document.getElementById('turnIndicator');
+  if (s.phase === 'bidding') {
+    turnEl.textContent = s.currentTurn === myId ? 'Your turn to bid!' : `Waiting for ${playerName(s.currentTurn)} to bid...`;
+  } else if (s.phase === 'playing') {
+    turnEl.textContent = s.currentTurn === myId ? 'Your turn to play!' : `Waiting for ${playerName(s.currentTurn)}...`;
+  } else {
+    turnEl.textContent = '';
+  }
+
+  // Bidding
+  const bidArea = document.getElementById('bidArea');
+  if (s.phase === 'bidding' && s.currentTurn === myId) {
+    bidArea.style.display = 'flex';
+    const btns = document.getElementById('bidButtons');
+    btns.innerHTML = '';
+    for (let i = 0; i <= s.cardCount; i++) {
+      const btn = document.createElement('button');
+      btn.textContent = i;
+      btn.addEventListener('click', () => {
+        socket.emit('placeBid', i);
+        bidArea.style.display = 'none';
+      });
+      btns.appendChild(btn);
+    }
+  } else {
+    bidArea.style.display = 'none';
+  }
+
+  // Trick area
+  const trickArea = document.getElementById('trickArea');
+  if (s.phase === 'playing' || s.currentTrick.length > 0) {
+    trickArea.innerHTML = s.currentTrick.map(t => `
+      <div class="trick-card-wrapper">
+        <span class="trick-player-name">${playerName(t.playerId)}</span>
+        ${renderCard(t.card)}
+      </div>
+    `).join('');
+  } else {
+    trickArea.innerHTML = '';
+  }
+
+  // Hand
+  const handArea = document.getElementById('handArea');
+  if (s.phase === 'playing' || s.phase === 'bidding') {
+    const isMyTurnToPlay = s.phase === 'playing' && s.currentTurn === myId;
+    const ledSuit = s.currentTrick.length > 0 ? s.currentTrick[0].card.suit : null;
+    const mustFollow = ledSuit && s.hand.some(c => c.suit === ledSuit);
+
+    const sorted = [...s.hand].sort((a, b) => {
+      const suitOrder = { '♠': 0, '♥': 1, '♦': 2, '♣': 3 };
+      if (suitOrder[a.suit] !== suitOrder[b.suit]) return suitOrder[a.suit] - suitOrder[b.suit];
+      return a.rank === b.rank ? 0 : (parseInt(a.rank) || { J: 11, Q: 12, K: 13, A: 14 }[a.rank]) - (parseInt(b.rank) || { J: 11, Q: 12, K: 13, A: 14 }[b.rank]);
+    });
+
+    handArea.innerHTML = sorted.map(card => {
+      let playable = false;
+      if (isMyTurnToPlay) {
+        if (!mustFollow || card.suit === ledSuit) playable = true;
+      }
+      const color = suitColor(card.suit);
+      return `<div class="card ${color} ${playable ? 'playable' : ''}"
+        ${playable ? `onclick="playCard('${card.rank}','${card.suit}')"` : ''}>
+        <span class="card-rank">${card.rank}</span>
+        <span class="card-suit">${card.suit}</span>
+      </div>`;
+    }).join('');
+  } else {
+    handArea.innerHTML = '';
+  }
+
+  // Round end overlay
+  const roundEndOverlay = document.getElementById('roundEndOverlay');
+  const roundEndContent = document.getElementById('roundEndContent');
+  if (s.phase === 'roundEnd') {
+    const lastRoundScore = s.roundScores[s.roundScores.length - 1];
+    let html = `<h2>Round ${s.roundNumber} Complete!</h2><table>
+      <tr><th>Player</th><th>Bid</th><th>Taken</th><th>Points</th></tr>`;
+    for (const p of s.players) {
+      const bid = s.bids[p.id];
+      const taken = p.tricksTaken;
+      const pts = lastRoundScore[p.id];
+      const cls = bid === taken ? 'hit' : 'miss';
+      html += `<tr><td>${p.name}</td><td>${bid}</td><td>${taken}</td><td class="${cls}">+${pts}</td></tr>`;
+    }
+    html += '</table>';
+    if (myId === s.players.find(p => p.id === myId && s.players[0])?.id || true) {
+      // Only host sees next round button
+      const isHost = s.players[0]?.id; // we'll check via original hostId
+    }
+    html += `<p style="margin-top:0.8rem;color:var(--text-muted)">Waiting for host to start next round...</p>`;
+    html += `<button id="nextRoundBtn" style="margin-top:0.8rem;display:none;" onclick="nextRound()">Next Round</button>`;
+    roundEndContent.innerHTML = html;
+    roundEndOverlay.classList.add('open');
+
+    // Show next round button for host (first player is host by default — we track via lobbyState)
+    // We'll need to check. For simplicity, everyone can click it but server validates.
+    document.getElementById('nextRoundBtn').style.display = 'inline-block';
+    document.getElementById('nextRoundBtn').textContent = 'Next Round';
+  } else {
+    roundEndOverlay.classList.remove('open');
+  }
+
+  // Game over overlay
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const gameOverContent = document.getElementById('gameOverContent');
+  if (s.phase === 'gameOver') {
+    roundEndOverlay.classList.remove('open');
+    const sorted = [...s.players].sort((a, b) => (s.scores[b.id] || 0) - (s.scores[a.id] || 0));
+    let html = '<h2 style="color:var(--gold);">Game Over!</h2>';
+    html += '<div style="margin:1rem 0;">';
+    sorted.forEach((p, i) => {
+      const medals = ['🥇', '🥈', '🥉'];
+      const medal = i < 3 ? medals[i] : '';
+      html += `<div class="leaderboard-entry">
+        <span><span class="rank">${medal || (i+1)+'.'}</span> ${p.name}${p.id === myId ? ' (you)' : ''}</span>
+        <span style="font-weight:700;color:var(--gold);">${s.scores[p.id]} pts</span>
+      </div>`;
+    });
+    html += '</div>';
+    html += '<button onclick="playAgain()" style="margin-top:0.5rem;">Play Again</button>';
+    gameOverContent.innerHTML = html;
+    gameOverOverlay.classList.add('open');
+  } else {
+    gameOverOverlay.classList.remove('open');
+  }
+
+  // Update scoreboard
+  renderScoreboard();
+}
+
+function renderScoreboard() {
+  const s = gameState;
+  if (!s) return;
+  const container = document.getElementById('scoreboardTable');
+  let html = '<table><tr><th>Player</th>';
+  for (let i = 0; i < s.roundScores.length; i++) {
+    html += `<th>R${i + 1}</th>`;
+  }
+  html += '<th class="total">Total</th></tr>';
+
+  for (const p of s.players) {
+    html += `<tr><td>${p.name}</td>`;
+    let running = 0;
+    for (let i = 0; i < s.roundScores.length; i++) {
+      const pts = s.roundScores[i][p.id] || 0;
+      running += pts;
+      html += `<td>${pts > 0 ? '+' + pts : '0'}</td>`;
+    }
+    html += `<td class="total">${s.scores[p.id] || 0}</td></tr>`;
+  }
+  html += '</table>';
+  container.innerHTML = html;
+}
+
+document.getElementById('scoreboardBtn').addEventListener('click', () => {
+  document.getElementById('scoreboardOverlay').classList.toggle('open');
+});
+
+function playCard(rank, suit) {
+  socket.emit('playCard', { rank, suit });
+}
+
+function nextRound() {
+  socket.emit('nextRound');
+}
+
+function playAgain() {
+  socket.emit('playAgain');
+}
+
+// Errors
+socket.on('error_msg', (msg) => {
+  if (menuScreen.classList.contains('active')) menuError.textContent = msg;
+  else if (lobbyScreen.classList.contains('active')) lobbyError.textContent = msg;
+  else gameError.textContent = msg;
+  setTimeout(() => {
+    menuError.textContent = '';
+    lobbyError.textContent = '';
+    gameError.textContent = '';
+  }, 4000);
+});
+
+socket.on('playerDisconnected', (data) => {
+  document.getElementById('disconnectedMsg').textContent = data.message;
+  document.getElementById('disconnectedOverlay').classList.add('open');
+});
+</script>
+</body>
+</html>
